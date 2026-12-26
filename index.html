@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0b12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Ashen Crypt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app" class="app-shell">
+    <canvas id="gameCanvas" aria-label="Ashen Crypt Arena"></canvas>
+
+    <!-- In-Run HUD (hidden while in Hub) -->
+    <section id="hud" class="hud hidden" aria-label="Game HUD">
+      <div class="hud-top">
+        <div class="hud-row hud-row-main">
+          <div class="hud-stage-wrap">
+            <span id="hudStage" class="hud-stage">S1 · Outer Cloister</span>
+            <span id="hudRush" class="hud-rush hidden">RUSH</span>
+          </div>
+
+          <div id="hudTimer" class="hud-timer" aria-live="polite">20.0s</div>
+
+          <div class="hud-controls">
+            <button id="btnMute" class="icon-btn" type="button" aria-label="Toggle Mute" title="Mute">
+              <svg class="icon icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+                <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <svg class="icon icon-sound-off" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+                <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button id="btnPause" class="icon-btn" type="button" aria-label="Pause Game" title="Pause">
+              <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/>
+                <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>
+              </svg>
+              <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 5l12 7-12 7V5z" fill="currentColor"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="hud-row hud-row-vitals">
+          <div class="hp-bar-wrap" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div id="hudHpFill" class="hp-bar-fill" style="width: 100%;"></div>
+            <div id="hudShieldFill" class="hp-shield-fill" style="width: 0%;"></div>
+            <span id="hudHpText" class="hp-bar-text">100 / 100</span>
+          </div>
+
+          <div class="hud-chips">
+            <div class="shard-chip" title="Run Soul Shards">
+              <span class="shard-gem" aria-hidden="true"></span>
+              <span id="hudShards">0</span>
+            </div>
+            <div id="hudStreak" class="streak-chip hidden" title="Ember Streak Bonus">+0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Boss Bar -->
+      <div id="bossBar" class="boss-bar hidden" aria-live="polite">
+        <div class="boss-head">
+          <div class="boss-titles">
+            <span id="bossName" class="boss-name">Headless Warden</span>
+            <span id="bossEpithet" class="boss-epithet">Oathbound Captain</span>
+          </div>
+          <span id="bossPhase" class="boss-phase">PHASE I</span>
+        </div>
+        <div class="boss-track">
+          <div id="bossHpFill" class="boss-hp-fill" style="width: 100%;"></div>
+          <div id="bossShieldFill" class="boss-shield-fill" style="width: 0%;"></div>
+          <span id="bossHpText" class="boss-hp-text">100%</span>
+        </div>
+      </div>
+
+      <!-- Non-blocking Story Banner -->
+      <button id="storyBanner" class="story-banner hidden" type="button" aria-live="polite">
+        <span id="storyTitle" class="story-title"></span>
+        <span id="storyLine" class="story-line"></span>
+        <span class="story-dismiss">Tap to dismiss</span>
+      </button>
+
+      <!-- Cinder Gust Wind Pill -->
+      <div id="gustBadge" class="gust-badge hidden" aria-live="polite" title="Cinder Gust">
+        <span id="gustArrow" class="gust-arrow" aria-hidden="true">&#8594;</span>
+        <span class="gust-label">GUST</span>
+      </div>
+
+      <!-- Active Floor Orb Buff Pills -->
+      <div id="orbBuffs" class="orb-buffs" aria-label="Active Buffs"></div>
+
+      <!-- Touch Dash Button -->
+      <button id="dashBtn" class="dash-btn" type="button" aria-label="Dash" title="Dash (Space)">
+        <svg class="dash-ring" viewBox="0 0 60 60" aria-hidden="true">
+          <circle class="dash-ring-bg" cx="30" cy="30" r="26"></circle>
+          <circle id="dashRingFill" class="dash-ring-fill" cx="30" cy="30" r="26"></circle>
+        </svg>
+        <span class="dash-btn-inner">
+          <span class="dash-label">DASH</span>
+          <span id="dashCdText" class="dash-cd-text hidden"></span>
+        </span>
+      </button>
+    </section>
+
+    <!-- Crypt Hub Overlay -->
+    <section id="hubOverlay" class="hub-overlay" aria-label="Ashen Crypt Hub">
+      <header class="hub-header">
+        <div class="hub-brand">
+          <span class="brand-ember" aria-hidden="true"></span>
+          <h1 class="brand-title">Ashen Crypt</h1>
+        </div>
+
+        <div class="hub-header-stats">
+          <div class="hub-shard-pill" title="Soul Shards">
+            <span class="shard-gem" aria-hidden="true"></span>
+            <span id="hubShards">0</span>
+          </div>
+          <div id="hubStreak" class="hub-streak-badge" title="Ember Streak">
+            <svg class="streak-flame" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2c1.2 4 5 5.8 5 10.2A5 5 0 1 1 7 12.2c0-2.1 1-3.8 2.2-5.1-.1 1.6.7 2.8 1.8 3.2-.2-2.7.5-5.6 1-8.3z" fill="currentColor"/>
+            </svg>
+            <span id="hubStreakText">+0%</span>
+          </div>
+          <button id="btnSettings" class="icon-btn icon-btn-hub" type="button" aria-label="Settings" title="Settings">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-1.9 3.3-.2-.1a1.6 1.6 0 0 0-1.8.3l-.2.2h-3.4l-.2-.2a1.6 1.6 0 0 0-1.8-.3l-.2.1-1.9-3.3.1-.1a1.6 1.6 0 0 0 .3-1.8v-.3l-1.9-1.1v-3.2l1.9-1.1v-.3a1.6 1.6 0 0 0-.3-1.8l-.1-.1L8.1 3.8l.2.1a1.6 1.6 0 0 0 1.8-.3l.2-.2h3.4l.2.2a1.6 1.6 0 0 0 1.8.3l.2-.1 1.9 3.3-.1.1a1.6 1.6 0 0 0-.3 1.8v.3l1.9 1.1v3.2l-1.9 1.1v.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Stage Selector -->
+      <div class="stage-selector" role="group" aria-label="Stage Selector">
+        <button id="btnStagePrev" class="stage-nav-btn" type="button" aria-label="Previous Stage">&#8249;</button>
+        <div class="stage-center">
+          <div class="stage-title-row">
+            <span id="stageLabel" class="stage-label">Stage 1</span>
+            <span id="stageBadge" class="stage-badge hidden">Boss</span>
+          </div>
+          <div class="stage-sub-row">
+            <span id="stageName" class="stage-name">Outer Cloister</span>
+            <span id="biomeTag" class="biome-tag">Ashen Crypt</span>
+          </div>
+        </div>
+        <button id="btnStageNext" class="stage-nav-btn" type="button" aria-label="Next Stage">&#8250;</button>
+      </div>
+
+      <!-- Active Synergy Mini-Icons Row -->
+      <div id="synergyRow" class="synergy-row" aria-label="Active Synergies"></div>
+
+      <!-- 4-Tab Bar -->
+      <nav id="tabBar" class="tab-bar" role="tablist" aria-label="Upgrade Trees">
+        <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="atk">
+          <span class="tab-name">ATK</span>
+          <span class="tab-lock hidden" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </span>
+        </button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="arc">
+          <span class="tab-name">ARC</span>
+          <span class="tab-lock" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </span>
+        </button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="sum">
+          <span class="tab-name">SUM</span>
+          <span class="tab-lock" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </span>
+        </button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="def">
+          <span class="tab-name">DEF</span>
+          <span class="tab-lock hidden" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </span>
+        </button>
+      </nav>
+
+      <!-- Scrollable 2x2 Upgrade Grid -->
+      <div class="upgrade-scroll">
+        <div id="upgradeGrid" class="upgrade-grid" role="tabpanel" aria-live="polite"></div>
+      </div>
+
+      <!-- Tab Footer -->
+      <div id="tabFooter" class="tab-footer">
+        <span id="tabInflationNote" class="tab-note">Ranks in same tab raise cost +10%</span>
+        <button id="btnResetTab" class="btn-reset-tab" type="button">Reset Tab (80%)</button>
+      </div>
+
+      <!-- Primary Action -->
+      <div class="descend-wrap">
+        <button id="btnDescend" class="btn-descend" type="button">
+          <span class="descend-label">DESCEND</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Prologue Modal -->
+    <div id="prologueModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="prologueTitle">
+      <div class="modal-card modal-prologue">
+        <div class="modal-crest" aria-hidden="true"></div>
+        <h2 id="prologueTitle" class="modal-title">The First Hearth</h2>
+        <p id="prologueText" class="modal-copy">Malakor shattered the First Hearth, burying the crypt in ash. You are the last Lantern-Bearer—rekindle it before the flame dies.</p>
+        <button id="btnPrologueDescend" class="btn-descend btn-modal-primary" type="button">
+          <span class="descend-label">DESCEND</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Result Modal -->
+    <div id="resultModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+      <div class="modal-card modal-result">
+        <div class="result-header">
+          <span id="resultStage" class="result-stage">Stage 1 · Outer Cloister</span>
+          <h2 id="resultTitle" class="modal-title result-title">VICTORY</h2>
+        </div>
+
+        <div id="resultStats" class="result-stats">
+          <div class="stat-box">
+            <span class="stat-label">Time</span>
+            <span id="resTime" class="stat-val">0.0s</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Kills</span>
+            <span id="resKills" class="stat-val">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Raw Shards</span>
+            <span id="resRaw" class="stat-val shard-val">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Kept Shards</span>
+            <span id="resKept" class="stat-val shard-val">0</span>
+          </div>
+          <div id="resBonusBox" class="stat-box stat-box-wide hidden">
+            <span class="stat-label">Clear Bonus</span>
+            <span id="resBonus" class="stat-val gold-val">+0</span>
+          </div>
+        </div>
+
+        <!-- Boss HP% / Survival Progress Bar -->
+        <div id="resultProgressWrap" class="result-progress">
+          <div class="progress-head">
+            <span id="resultProgressLabel" class="progress-label">Survival Progress</span>
+            <span id="resultProgressText" class="progress-text">100%</span>
+          </div>
+          <div class="progress-track">
+            <div id="resultProgressFill" class="progress-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <!-- Near-miss Upgrade Callout -->
+        <div id="nearMissBox" class="near-miss-box hidden">
+          <span class="near-miss-dot" aria-hidden="true"></span>
+          <span id="nearMissText" class="near-miss-text">Need 0 more Shards for Lantern Might</span>
+        </div>
+
+        <!-- Rewarded Ad Button Containers (hidden when disabled) -->
+        <div class="ad-actions">
+          <div id="adSaveShards" class="ad-slot hidden"></div>
+          <div id="adDoubleShards" class="ad-slot hidden"></div>
+        </div>
+
+        <div class="result-actions">
+          <button id="btnRetry" class="btn-retry" type="button">
+            <span>Retry</span>
+            <span class="btn-sub">0.5s</span>
+          </button>
+          <button id="btnResultHub" class="btn-hub" type="button">Hub</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-card modal-settings">
+        <div class="settings-head">
+          <h2 id="settingsTitle" class="modal-title">Settings</h2>
+          <button id="btnCloseSettings" class="icon-btn icon-btn-close" type="button" aria-label="Close Settings">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="settings-list">
+          <button id="btnSettingsMute" class="settings-row-btn" type="button">
+            <span class="settings-row-label">Sound Effects</span>
+            <span id="settingsMuteState" class="settings-pill">ON</span>
+          </button>
+
+          <button id="btnResetSave" class="settings-row-btn settings-danger" type="button">
+            <span id="resetSaveLabel" class="settings-row-label">Reset Save</span>
+            <span class="settings-pill settings-pill-danger">2-Tap</span>
+          </button>
+
+          <a id="supportLink" class="settings-row-btn settings-link" href="https://itch.io" target="_blank" rel="noopener noreferrer">
+            <span class="settings-row-label">Support on itch.io</span>
+            <span class="settings-pill settings-pill-gold">&#8599;</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="pc-hint" aria-hidden="true">WASD / Space</div>
+
+  <script src="data.js"></script>
+  <script src="biomes.js"></script>
+  <script src="enemies_skins.js"></script>
+  <script src="enemies_custom.js"></script>
+  <script src="bosses/warden.js"></script>
+  <script src="bosses/malakor.js"></script>
+  <script src="bosses/yeti.js"></script>
+  <script src="ui.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
